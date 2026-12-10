@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZeroSum — Split-Expense &amp; Debt-Simplification Ledger</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-shell">
+        <header class="topbar">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">0Σ</div>
+                <div>
+                    <h1>ZeroSum</h1>
+                    <p class="brand-subtitle">Double-Entry Split-Expense &amp; Min-Cash-Flow Ledger</p>
+                </div>
+            </div>
+
+            <div class="topbar-controls">
+                <label class="group-picker" for="group-id-input">
+                    <span>Group ID</span>
+                    <input id="group-id-input" type="number" min="1" value="1" aria-label="Group ID">
+                </label>
+                <button id="load-group-btn" class="btn btn-secondary" type="button">Load</button>
+                <button id="open-expense-modal-btn" class="btn btn-primary" type="button">+ Add Expense</button>
+                <button id="open-settlement-modal-btn" class="btn btn-accent" type="button">Settle Debt</button>
+            </div>
+        </header>
+
+        <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+        <main id="dashboard-content" class="dashboard-main">
+            <section class="hero-strip">
+                <div>
+                    <span class="eyebrow">Active Group Ledger</span>
+                    <h2 id="group-name">Loading group...</h2>
+                </div>
+                <div class="kpi-grid">
+                    <article class="kpi-card">
+                        <span class="kpi-label">Total Group Spend</span>
+                        <strong id="kpi-total-spend" class="kpi-value mono">₹0.00</strong>
+                    </article>
+                    <article class="kpi-card">
+                        <span class="kpi-label">Raw Debt Edges</span>
+                        <strong id="kpi-raw-edges" class="kpi-value mono">0</strong>
+                    </article>
+                    <article class="kpi-card">
+                        <span class="kpi-label">Simplified Transfers</span>
+                        <strong id="kpi-simplified-edges" class="kpi-value mono accent-text">0</strong>
+                    </article>
+                    <article class="kpi-card">
+                        <span class="kpi-label">Zero-Sum Check</span>
+                        <strong id="kpi-zero-sum" class="kpi-value mono">₹0.00</strong>
+                    </article>
+                </div>
+            </section>
+
+            <section class="grid-two-col">
+                <article class="panel">
+                    <div class="panel-header">
+                        <h3>Member Net Balances</h3>
+                        <span class="badge">Double-Entry Sum</span>
+                    </div>
+                    <div id="members-list" class="members-list"></div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-header">
+                        <h3>Spend by Category</h3>
+                        <span id="category-count-badge" class="badge">0 categories</span>
+                    </div>
+                    <div id="category-bars" class="category-bars"></div>
+                </article>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>Debt Simplification (Before vs. After)</h3>
+                        <p class="panel-subtitle">Reduces overlapping pairwise IOUs to at most N − 1 optimal transfers</p>
+                    </div>
+                    <span id="savings-badge" class="badge badge-accent">0% fewer transfers</span>
+                </div>
+
+                <div class="comparison-grid">
+                    <div class="comparison-col">
+                        <div class="comparison-col-header">
+                            <h4>Before: Raw Pairwise Debts</h4>
+                            <span id="raw-count-pill" class="pill">0 edges</span>
+                        </div>
+                        <div id="raw-debts-list" class="edge-list"></div>
+                    </div>
+
+                    <div class="comparison-col">
+                        <div class="comparison-col-header">
+                            <h4>After: Simplified Min-Cash-Flow</h4>
+                            <span id="simplified-count-pill" class="pill pill-accent">0 transfers</span>
+                        </div>
+                        <div id="simplified-debts-list" class="edge-list"></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="grid-two-col">
+                <article class="panel">
+                    <div class="panel-header">
+                        <h3>Expenses &amp; Splits</h3>
+                        <span id="expense-count-badge" class="badge">0 expenses</span>
+                    </div>
+                    <div id="expenses-list" class="stack-list"></div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-header">
+                        <h3>Settlements</h3>
+                        <span id="settlement-count-badge" class="badge">0 settlements</span>
+                    </div>
+                    <div id="settlements-list" class="stack-list"></div>
+                </article>
+            </section>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <div>
+                        <h3>Immutable Audit Log</h3>
+                        <p class="panel-subtitle">Populated by MySQL triggers on expense updates and deletions</p>
+                    </div>
+                    <span id="audit-count-badge" class="badge">0 entries</span>
+                </div>
+                <div class="table-wrap">
+                    <table class="audit-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Action</th>
+                                <th>Record</th>
+                                <th>Old Value</th>
+                                <th>New Value</th>
+                            </tr>
+                        </thead>
+                        <tbody id="audit-log-body"></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Add / Edit Expense Modal -->
+    <dialog id="expense-modal" class="modal">
+        <form id="expense-form" class="modal-card" method="dialog">
+            <div class="modal-header">
+                <h3 id="expense-modal-title">Add Expense</h3>
+                <button type="button" class="icon-btn" data-close-modal="expense-modal" aria-label="Close">✕</button>
+            </div>
+            <input type="hidden" id="expense-edit-id">
+            <div class="form-grid">
+                <label class="field">
+                    <span>Title</span>
+                    <input id="expense-title-input" type="text" maxlength="180" required placeholder="e.g. Seafood Shack Dinner">
+                </label>
+                <label class="field">
+                    <span>Category</span>
+                    <input id="expense-category-input" type="text" maxlength="60" required placeholder="Food, Transport, Stay...">
+                </label>
+                <div id="expense-create-only-fields" class="create-only-fields">
+                    <label class="field">
+                        <span>Paid By</span>
+                        <select id="expense-paid-by-select" required></select>
+                    </label>
+                    <label class="field">
+                        <span>Total Amount (₹)</span>
+                        <input id="expense-amount-input" type="number" step="0.01" min="0.01" required placeholder="0.00">
+                    </label>
+                    <div class="field">
+                        <span>Split Mode</span>
+                        <div class="segmented" role="group" aria-label="Split mode">
+                            <button type="button" class="seg-btn active" data-split-mode="equal">Equal Split</button>
+                            <button type="button" class="seg-btn" data-split-mode="custom">Custom Amounts</button>
+                        </div>
+                    </div>
+                    <div id="split-participants-container" class="field">
+                        <span>Participants &amp; Shares</span>
+                        <div id="split-participants-list" class="split-checklist"></div>
+                        <small id="custom-split-hint" class="hint hidden"></small>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal="expense-modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="expense-submit-btn">Save Expense</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Initiate Settlement Modal -->
+    <dialog id="settlement-modal" class="modal">
+        <form id="settlement-form" class="modal-card" method="dialog">
+            <div class="modal-header">
+                <h3>Initiate Settlement</h3>
+                <button type="button" class="icon-btn" data-close-modal="settlement-modal" aria-label="Close">✕</button>
+            </div>
+            <div class="form-grid">
+                <label class="field">
+                    <span>Payer (Debtor)</span>
+                    <select id="settlement-payer-select" required></select>
+                </label>
+                <label class="field">
+                    <span>Payee (Creditor)</span>
+                    <select id="settlement-payee-select" required></select>
+                </label>
+                <label class="field">
+                    <span>Amount (₹)</span>
+                    <input id="settlement-amount-input" type="number" step="0.01" min="0.01" required placeholder="0.00">
+                </label>
+                <label class="field">
+                    <span>UTR / Reference Number (Optional)</span>
+                    <input id="settlement-utr-input" type="text" maxlength="64" placeholder="e.g. UTR412345678901">
+                </label>
+                <div id="upi-preview-box" class="upi-box hidden"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal="settlement-modal">Cancel</button>
+                <button type="submit" class="btn btn-accent">Create Pending Settlement</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Confirm Settlement Modal -->
+    <dialog id="confirm-settlement-modal" class="modal">
+        <form id="confirm-settlement-form" class="modal-card" method="dialog">
+            <div class="modal-header">
+                <h3>Confirm Settlement</h3>
+                <button type="button" class="icon-btn" data-close-modal="confirm-settlement-modal" aria-label="Close">✕</button>
+            </div>
+            <input type="hidden" id="confirm-settlement-id">
+            <p id="confirm-settlement-summary" class="panel-subtitle"></p>
+            <div class="form-grid">
+                <label class="field">
+                    <span>UTR / Reference Number</span>
+                    <input id="confirm-utr-input" type="text" maxlength="64" placeholder="Enter bank/UPI UTR">
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-close-modal="confirm-settlement-modal">Cancel</button>
+                <button type="submit" class="btn btn-primary">Confirm &amp; Post to Ledger</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="/app.js" defer></script>
+</body>
+</html>
