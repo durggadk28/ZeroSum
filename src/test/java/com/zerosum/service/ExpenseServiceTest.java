@@ -98,4 +98,24 @@ class ExpenseServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
     }
+
+    @Test
+    void createExpense_rejectsExplicitlyEmptyParticipantSelection() {
+        ExpenseService service = new ExpenseService(new StubGroupRepository(), new RecordingExpenseRepository());
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.createExpense(1L,
+                new CreateExpenseRequest(1L, "Dinner", "Food", new BigDecimal("100.00"), List.of(), null)));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    }
+
+    @Test
+    void createExpense_rejectsExplicitlyEmptyCustomSplits() {
+        ExpenseService service = new ExpenseService(new StubGroupRepository(), new RecordingExpenseRepository());
+
+        ApiException ex = assertThrows(ApiException.class, () -> service.createExpense(1L,
+                new CreateExpenseRequest(1L, "Dinner", "Food", new BigDecimal("100.00"), null, Map.of())));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
+    }
 }

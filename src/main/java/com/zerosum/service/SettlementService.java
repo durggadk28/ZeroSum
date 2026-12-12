@@ -7,6 +7,7 @@ import com.zerosum.model.MemberBalance;
 import com.zerosum.model.SettlementView;
 import com.zerosum.repository.GroupRepository;
 import com.zerosum.repository.SettlementRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -21,10 +22,16 @@ public class SettlementService {
 
     private final GroupRepository groupRepository;
     private final SettlementRepository settlementRepository;
+    private final boolean demoConfirmationsEnabled;
 
-    public SettlementService(GroupRepository groupRepository, SettlementRepository settlementRepository) {
+    public SettlementService(
+            GroupRepository groupRepository,
+            SettlementRepository settlementRepository,
+            @Value("${zerosum.demo-confirmations-enabled:true}") boolean demoConfirmationsEnabled
+    ) {
         this.groupRepository = groupRepository;
         this.settlementRepository = settlementRepository;
+        this.demoConfirmationsEnabled = demoConfirmationsEnabled;
     }
 
     public SettlementView initiate(InitiateSettlementRequest req) {
@@ -85,6 +92,10 @@ public class SettlementService {
     }
 
     public SettlementView confirm(long settlementId, ConfirmSettlementRequest req) {
+        if (!demoConfirmationsEnabled) {
+            throw new ApiException(HttpStatus.FORBIDDEN,
+                    "Manual settlement confirmation is disabled; this application has no payment verification integration");
+        }
         String utr = req != null ? normalizeOptional(req.utrNumber()) : null;
         return settlementRepository.confirmSettlementAtomically(settlementId, utr);
     }

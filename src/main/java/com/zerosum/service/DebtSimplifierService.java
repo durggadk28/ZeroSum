@@ -4,7 +4,6 @@ import com.zerosum.model.DebtEdge;
 import com.zerosum.model.ExpenseSplitDetail;
 import com.zerosum.model.ExpenseView;
 import com.zerosum.model.MemberBalance;
-import com.zerosum.model.SettlementView;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -84,20 +83,13 @@ public class DebtSimplifierService {
     }
 
     /**
-     * Builds the unsimplified pairwise debt graph directly from expense splits
-     * (without canceling A->B vs B->A cycles or transitive chains) for the Before/After comparison.
+     * Builds the gross pairwise IOU graph directly from expense splits, before applying
+     * confirmed settlements or netting participant balances. This is the "before" view.
      */
     public List<DebtEdge> computeRawPairwiseDebts(
             List<MemberBalance> members,
-            List<ExpenseView> expenses,
-            List<SettlementView> settlements
+            List<ExpenseView> expenses
     ) {
-        boolean allSettled = members.stream()
-                .allMatch(m -> toPaise(m.netBalance()) == 0);
-        if (allSettled) {
-            return List.of();
-        }
-
         Map<Long, MemberBalance> memberById = new LinkedHashMap<>();
         for (MemberBalance m : members) {
             memberById.put(m.userId(), m);
@@ -112,17 +104,6 @@ public class DebtSimplifierService {
                 }
                 PairKey key = new PairKey(split.userId(), creditorId);
                 pairPaise.merge(key, toPaise(split.shareAmount()), (a, b) -> a + b);
-            }
-        }
-
-        for (SettlementView s : settlements) {
-            if (!"CONFIRMED".equalsIgnoreCase(s.status())) {
-                continue;
-            }
-            PairKey key = new PairKey(s.payerId(), s.payeeId());
-            if (pairPaise.containsKey(key)) {
-                long remaining = Math.max(0L, pairPaise.get(key) - toPaise(s.amount()));
-                pairPaise.put(key, remaining);
             }
         }
 

@@ -84,7 +84,10 @@ public class ExpenseService {
             Set<Long> validMemberIds,
             List<MemberBalance> members
     ) {
-        if (req.customSplits() != null && !req.customSplits().isEmpty()) {
+        if (req.customSplits() != null) {
+            if (req.customSplits().isEmpty()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Select at least one participant and enter their split amounts");
+            }
             Map<Long, BigDecimal> custom = new LinkedHashMap<>();
             long sumPaise = 0;
             for (Map.Entry<Long, BigDecimal> entry : req.customSplits().entrySet()) {
@@ -105,7 +108,10 @@ public class ExpenseService {
         }
 
         List<Long> participants;
-        if (req.participantIds() != null && !req.participantIds().isEmpty()) {
+        if (req.participantIds() != null) {
+            if (req.participantIds().isEmpty()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Select at least one participant for this expense");
+            }
             Set<Long> unique = new LinkedHashSet<>(req.participantIds());
             for (Long id : unique) {
                 if (!validMemberIds.contains(id)) {

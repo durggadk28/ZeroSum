@@ -18,6 +18,10 @@
             </div>
 
             <div class="topbar-controls">
+                <label class="demo-toggle" for="demo-mode-toggle">
+                    <input id="demo-mode-toggle" type="checkbox" checked>
+                    <span id="settlement-mode-label">Demo sandbox</span>
+                </label>
                 <label class="group-picker" for="group-id-input">
                     <span>Group ID</span>
                     <input id="group-id-input" type="number" min="1" value="1" aria-label="Group ID">
@@ -78,7 +82,7 @@
                 <div class="panel-header">
                     <div>
                         <h3>Debt Simplification (Before vs. After)</h3>
-                        <p class="panel-subtitle">Reduces overlapping pairwise IOUs to at most N − 1 optimal transfers</p>
+                        <p class="panel-subtitle">Gross expense split IOUs before settlement and balance netting; current transfers use confirmed payments and net balances.</p>
                     </div>
                     <span id="savings-badge" class="badge badge-accent">0% fewer transfers</span>
                 </div>
@@ -218,6 +222,11 @@
                     <input id="settlement-utr-input" type="text" maxlength="64" placeholder="e.g. UTR412345678901">
                 </label>
                 <div id="upi-preview-box" class="upi-box hidden"></div>
+                <div id="upi-qr-panel" class="upi-qr-panel hidden">
+                    <div id="upi-qr-code" class="upi-qr-code" aria-label="UPI payment QR code"></div>
+                    <p id="upi-qr-caption" class="panel-subtitle">Scan with a UPI app to pay.</p>
+                </div>
+                <p id="settlement-mode-hint" class="hint"></p>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-close-modal="settlement-modal">Cancel</button>
@@ -248,6 +257,9 @@
         </form>
     </dialog>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+            integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
+            crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
     <script src="/app.js" defer></script>
 </body>
 </html>

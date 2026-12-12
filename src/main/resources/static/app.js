@@ -4,7 +4,8 @@
     const state = {
         groupId: 1,
         dashboard: null,
-        splitMode: "equal"
+        splitMode: "equal",
+        demoMode: window.localStorage.getItem("zerosum-demo-mode") !== "false"
     };
 
     const inrFormatter = new Intl.NumberFormat("en-IN", {
@@ -204,8 +205,13 @@
 
         let savingsText = "All settled";
         if (rawDebts.length > 0) {
-            const reduction = Math.max(0, Math.round(((rawDebts.length - simplified.length) / rawDebts.length) * 100));
-            savingsText = `${reduction}% fewer transfers (${rawDebts.length} → ${simplified.length})`;
+            const difference = rawDebts.length - simplified.length;
+            if (difference >= 0) {
+                const reduction = Math.round((difference / rawDebts.length) * 100);
+                savingsText = `${reduction}% fewer transfers (${rawDebts.length} → ${simplified.length})`;
+            } else {
+                savingsText = `${Math.abs(difference)} more transfers (${rawDebts.length} → ${simplified.length})`;
+            }
         }
         el("savings-badge").textContent = savingsText;
 
@@ -297,8 +303,8 @@
         }
         container.innerHTML = settlements.map((s) => {
             const utrText = s.utrNumber ? `UTR: ${escapeHtml(s.utrNumber)}` : "No UTR yet";
-            const confirmBtn = s.status === "PENDING"
-                ? `<button type="button" class="btn btn-accent" data-confirm-settlement="${s.id}">Confirm</button>`
+            const confirmBtn = s.status === "PENDING" && state.demoMode
+                ? `<button type="button" class="btn btn-accent" data-confirm-settlement="${s.id}">Confirm (Demo)</button>`
                 : "";
             return `
                 <div class="item-card">
@@ -502,6 +508,7 @@
         }
 
         updateUpiPreview();
+        updateSettlementModeHint();
         el("settlement-modal").showModal();
     }
 
@@ -514,13 +521,16 @@
 
         if (!payee || !payee.upiId) {
             box.classList.add("hidden");
+            el("upi-qr-panel").classList.add("hidden");
+            el("upi-qr-code").replaceChildren();
             return;
         }
 
         const params = new URLSearchParams({
             pa: payee.upiId,
             pn: payee.name,
-            cu: "INR"
+            cu: "INR",
+            tn: `ZeroSum group ${state.groupId} settlement`
         });
         if (amount > 0) {
             params.set("am", amount.toFixed(2));
@@ -533,6 +543,39 @@
             <a class="btn btn-ghost" href="${escapeHtml(upiLink)}">Open UPI App</a>
         `;
         box.classList.remove("hidden");
+
+        const qrPanel = el("upi-qr-panel");
+        const qrTarget = el("upi-qr-code");
+        qrTarget.replaceChildren();
+        if (window.QRCode) {
+            el("upi-qr-caption").textContent = "Scan with a UPI app to pay.";
+            new window.QRCode(qrTarget, {
+                text: upiLink,
+                width: 180,
+                height: 180,
+                colorDark: "#07111f",
+                colorLight: "#ffffff",
+                correctLevel: window.QRCode.CorrectLevel.M
+            });
+            qrPanel.classList.remove("hidden");
+        } else {
+            el("upi-qr-caption").textContent = "QR generation is unavailable. Use the UPI payment link above.";
+            qrPanel.classList.remove("hidden");
+        }
+    }
+
+    function updateSettlementModeHint() {
+        const hint = el("settlement-mode-hint");
+        const submit = el("settlement-form").querySelector('[type="submit"]');
+        if (state.demoMode) {
+            el("settlement-mode-label").textContent = "Demo sandbox";
+            hint.textContent = "Demo sandbox is on: confirming a pending payment only simulates receipt; no money is moved.";
+            submit.textContent = "Create Demo Settlement";
+        } else {
+            el("settlement-mode-label").textContent = "UPI handoff";
+            hint.textContent = "UPI handoff mode: the link opens your UPI app. This prototype cannot verify a payment, so demo confirmation is disabled.";
+            submit.textContent = "Create Pending Settlement";
+        }
     }
 
     async function submitSettlementForm(event) {
@@ -588,6 +631,16 @@
     }
 
     function bindEvents() {
+        el("demo-mode-toggle").checked = state.demoMode;
+        el("demo-mode-toggle").addEventListener("change", (event) => {
+            state.demoMode = event.target.checked;
+            window.localStorage.setItem("zerosum-demo-mode", String(state.demoMode));
+            updateSettlementModeHint();
+            if (state.dashboard) {
+                renderSettlements(state.dashboard.settlements || []);
+            }
+        });
+
         el("load-group-btn").addEventListener("click", () => {
             const id = Number(el("group-id-input").value);
             if (id > 0) {
@@ -630,6 +683,7 @@
         el("expense-form").addEventListener("submit", submitExpenseForm);
         el("settlement-form").addEventListener("submit", submitSettlementForm);
         el("confirm-settlement-form").addEventListener("submit", submitConfirmSettlementForm);
+        updateSettlementModeHint();
     }
 
     document.addEventListener("DOMContentLoaded", () => {

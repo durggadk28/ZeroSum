@@ -48,7 +48,7 @@ public class DashboardService {
         List<CategoryTotal> categoryTotals = groupRepository.findCategoryTotals(groupId);
         List<AuditLogEntry> auditLogs = groupRepository.findAuditLogsForGroup(groupId);
 
-        List<DebtEdge> rawDebts = debtSimplifierService.computeRawPairwiseDebts(members, expenses, settlements);
+        List<DebtEdge> rawDebts = debtSimplifierService.computeRawPairwiseDebts(members, expenses);
         List<DebtEdge> simplifiedTransfers = debtSimplifierService.simplify(members);
 
         BigDecimal totalSpend = expenses.stream()

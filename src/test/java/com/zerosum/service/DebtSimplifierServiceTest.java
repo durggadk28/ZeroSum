@@ -1,6 +1,8 @@
 package com.zerosum.service;
 
 import com.zerosum.model.DebtEdge;
+import com.zerosum.model.ExpenseSplitDetail;
+import com.zerosum.model.ExpenseView;
 import com.zerosum.model.MemberBalance;
 import org.junit.jupiter.api.Test;
 
@@ -51,12 +53,29 @@ class DebtSimplifierServiceTest {
     }
 
     @Test
-    void computeRawPairwiseDebts_returnsEmptyWhenAllSettled() {
+    void computeRawPairwiseDebts_returnsEmptyWhenThereAreNoExpenses() {
         List<MemberBalance> members = List.of(
                 new MemberBalance(1L, "Pranav", "p@z.app", "p@okaxis", "ADMIN", BigDecimal.ZERO),
                 new MemberBalance(2L, "Durgga", "d@z.app", "d@oksbi", "MEMBER", BigDecimal.ZERO)
         );
 
-        assertTrue(service.computeRawPairwiseDebts(members, List.of(), List.of()).isEmpty());
+        assertTrue(service.computeRawPairwiseDebts(members, List.of()).isEmpty());
+    }
+
+    @Test
+    void computeRawPairwiseDebts_keepsGrossExpenseIousAfterSettlement() {
+        List<MemberBalance> settledMembers = List.of(
+                new MemberBalance(1L, "Pranav", "p@z.app", "p@okaxis", "ADMIN", BigDecimal.ZERO),
+                new MemberBalance(2L, "Durgga", "d@z.app", "d@oksbi", "MEMBER", BigDecimal.ZERO)
+        );
+        ExpenseView expense = new ExpenseView(1L, 1L, 1L, "Pranav", "Lunch", "Food",
+                new BigDecimal("200.00"), null,
+                List.of(new ExpenseSplitDetail(1L, "Pranav", new BigDecimal("100.00")),
+                        new ExpenseSplitDetail(2L, "Durgga", new BigDecimal("100.00"))));
+
+        List<DebtEdge> raw = service.computeRawPairwiseDebts(settledMembers, List.of(expense));
+
+        assertEquals(1, raw.size());
+        assertEquals(new BigDecimal("100.00"), raw.get(0).amount());
     }
 }
